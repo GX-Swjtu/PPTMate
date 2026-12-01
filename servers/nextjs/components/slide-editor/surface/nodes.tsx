@@ -70,6 +70,7 @@ import {
   isInfographicItemUngrouped,
   insertInfographicItemAfterPath,
   normalizeInfographicIcon,
+  radialCycleCenterImage,
   setInfographicChildOffset,
   setInfographicItemOffset,
 } from "@/components/slide-editor/infographics/infographic-editing";
@@ -5035,7 +5036,7 @@ function RawRadialCycleInfographic({
         interactive={interactive}
         radius={imageRadius}
         settings={asRecord(data?.center_image_settings)}
-        src={readString(data?.center_image)}
+        src={radialCycleCenterImage(readString(data?.center_image))}
         x={centerX}
         y={centerY}
       />

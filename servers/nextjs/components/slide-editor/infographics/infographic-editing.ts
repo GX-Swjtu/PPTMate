@@ -7,6 +7,16 @@ import type {
 } from "@/components/slide-editor/types";
 import { defaultInfographicIcon } from "@/components/slide-editor/infographics/infographic-icons";
 
+// Earlier editor versions saved this sample URL in newly inserted radial cycles.
+const RADIAL_CYCLE_SAMPLE = "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=900&q=80";
+
+export const DEFAULT_RADIAL_CYCLE_IMAGE =
+  process.env.NEXT_PUBLIC_PLATFORM_MODE === "true" ? null : RADIAL_CYCLE_SAMPLE;
+
+export function radialCycleCenterImage(source: string | null): string | null {
+  return source === RADIAL_CYCLE_SAMPLE ? DEFAULT_RADIAL_CYCLE_IMAGE : source;
+}
+
 const DEFAULT_PALETTE = [
   "FFFFFF",
   "102E79",

@@ -751,7 +751,13 @@ def test_list_templates_filters_by_default_flag():
     assert custom_response.items[0].is_default is False
 
 
-def test_get_template_returns_layouts_components_and_fonts(fake_async_session):
+@pytest.mark.parametrize("offline", [False, True])
+def test_get_template_returns_layouts_components_and_fonts(
+    fake_async_session, monkeypatch, offline
+):
+    monkeypatch.setenv("DISABLE_REMOTE_FONTS", str(offline))
+    local_fonts = {"Uploaded": "/app_data/fonts/customer.woff2"}
+    saved_fonts = {**local_fonts, "Inter": "https://example.com/inter.css"}
     template_id = str(uuid.uuid4())
     template = TemplateV2(
         id=template_id,
@@ -762,7 +768,7 @@ def test_get_template_returns_layouts_components_and_fonts(fake_async_session):
         theme=GENERATED_THEME_DATA,
         assets={
             "thumbnail": "/app_data/images/customer-template.png",
-            "fonts": {"Inter": "https://example.com/inter.css"},
+            "fonts": saved_fonts,
         },
         is_default=False,
     )
@@ -779,7 +785,8 @@ def test_get_template_returns_layouts_components_and_fonts(fake_async_session):
     assert response.merged_components == {"components": [{"id": "hero"}]}
     assert response.theme is not None
     assert response.theme.model_dump(mode="json") == GENERATED_THEME_DATA
-    assert response.fonts == {"Inter": "https://example.com/inter.css"}
+    assert response.fonts == (local_fonts if offline else saved_fonts)
+    assert template.assets["fonts"] == saved_fonts
     assert not hasattr(response, "raw_layouts")
     assert not hasattr(response, "components")
     assert not hasattr(response, "assets")

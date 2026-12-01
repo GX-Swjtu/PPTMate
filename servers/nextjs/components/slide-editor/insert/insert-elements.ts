@@ -15,6 +15,7 @@ import type {
   Stroke,
   TableCell,
 } from "@/components/slide-editor/types";
+import { DEFAULT_RADIAL_CYCLE_IMAGE } from "@/components/slide-editor/infographics/infographic-editing";
 import { INFOGRAPHIC_EXAMPLE_ICON_URLS } from "@/components/slide-editor/infographics/infographic-icons";
 import { fitInfographicElementToData } from "@/components/slide-editor/infographics/infographic-sizing";
 import {
@@ -1087,8 +1088,7 @@ function makeInfographicElement(infographicType: InfographicType): SlideElement 
       size: { width: 560, height: 520 },
       data: {
         type: "radial_cycle",
-        center_image:
-          "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=900&q=80",
+        center_image: DEFAULT_RADIAL_CYCLE_IMAGE,
         items: [
           {
             heading: "Discover",

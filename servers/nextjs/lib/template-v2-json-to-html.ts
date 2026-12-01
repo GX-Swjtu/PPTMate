@@ -4,7 +4,11 @@ import { normalizeRawTextMarkdownElement } from "@/components/slide-editor/text/
 import { isLatexTextRun } from "@/components/slide-editor/text/text-runs";
 import { normalizeMathLatex, renderMathHtml } from "@/lib/math";
 import { buildSvgUpdateUrl } from "@/lib/svg-color";
-import { normalizeInfographicIcon } from "@/components/slide-editor/infographics/infographic-editing";
+import { isAllowedFontSource } from "@/lib/font-security";
+import {
+  normalizeInfographicIcon,
+  radialCycleCenterImage,
+} from "@/components/slide-editor/infographics/infographic-editing";
 import {
   CHART_BROWSER_SCRIPT_URL,
   CHART_DATALABELS_SCRIPT_URL,
@@ -308,9 +312,12 @@ function renderFontAssetTags(fonts: unknown): string {
   }
 
   const faceEntries = readArray(records.fonts).length ? records.fonts : fonts;
-  tags.push(...normalizeFontFaces(faceEntries).map(renderFontFaceDefinition));
+  const faces = normalizeFontFaces(faceEntries).filter((face) =>
+    isAllowedFontSource(face.url)
+  );
+  tags.push(...faces.map(renderFontFaceDefinition));
 
-  const stylesheets = normalizeFontStylesheetUrls(faceEntries);
+  const stylesheets = normalizeFontStylesheetUrls(faceEntries).filter(isAllowedFontSource);
   tags.push(
     ...stylesheets.map(
       (url) =>
@@ -1548,7 +1555,7 @@ function renderRadialCycleInfographic(item: JsonRecord, mode: RenderMode): strin
   const orbitY = 163.8;
   const nodeRadius = safeEntries.length >= 6 ? 60 : 72;
   const startAngle = 270 - 360 / safeEntries.length;
-  const centerImage = readString(data.center_image);
+  const centerImage = radialCycleCenterImage(readString(data.center_image));
   const centerImageSettings = readRecord(data.center_image_settings);
   const centerImageFit = readString(centerImageSettings.fit) === "contain" ? "contain" : "cover";
   const centerImageFocusX = clamp(readNumber(centerImageSettings.focus_x) ?? 50, 0, 100);

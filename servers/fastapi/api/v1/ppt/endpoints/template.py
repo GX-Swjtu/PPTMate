@@ -41,6 +41,7 @@ from models.sql.template_v2 import TemplateV2
 from models.theme_data import PresentationThemeData
 from services.database import async_session_maker, get_async_session
 from services.export_task_service import EXPORT_TASK_SERVICE
+from templates.font_utils import is_local_font_source
 from templates.preview import (
     FontsUploadAndSlidesPreviewResponse,
     upload_fonts_and_slides_preview_handler,
@@ -67,6 +68,7 @@ from templates.v2.theme import (
 )
 from utils.asset_directory_utils import resolve_app_path_to_filesystem
 from utils.file_utils import get_original_file_name
+from utils.get_env import is_remote_font_access_disabled
 from utils.icon_weights import (
     ALLOWED_ICON_TYPES,
     DEFAULT_ICON_TYPE,
@@ -681,6 +683,7 @@ def _get_template_slide_image_urls(template: TemplateV2) -> list[str | None]:
 def _coerce_font_map(value: Any) -> dict[str, str]:
     if not isinstance(value, dict):
         return {}
+    local_fonts_only = is_remote_font_access_disabled()
     return {
         name.strip(): url.strip()
         for name, url in value.items()
@@ -688,6 +691,7 @@ def _coerce_font_map(value: Any) -> dict[str, str]:
         and isinstance(url, str)
         and name.strip()
         and url.strip()
+        and (not local_fonts_only or is_local_font_source(url.strip()))
     }
 
 

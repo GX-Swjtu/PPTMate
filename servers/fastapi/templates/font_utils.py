@@ -47,6 +47,10 @@ _STYLE_TOKENS = {
 _STYLE_MODIFIERS = {"semi", "demi", "extra", "ultra"}
 
 
+def is_local_font_source(source: str) -> bool:
+    return (source.startswith("/") and not source.startswith("//")) or source.startswith("data:")
+
+
 def _insert_spaces_in_camel_case(value: str) -> str:
     value = re.sub(r"(?<=[a-z0-9])([A-Z])", r" \1", value)
     value = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", value)

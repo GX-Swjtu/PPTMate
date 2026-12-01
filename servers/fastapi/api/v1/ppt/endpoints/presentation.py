@@ -45,6 +45,7 @@ from services.chat.slide_ui_helpers import _normalize_generated_image_fit
 from services.temp_file_service import TEMP_FILE_SERVICE
 from services.source_document_service import SOURCE_DOCUMENT_SERVICE
 from api.v1.auth.oidc import is_platform_mode, session_cookie_name
+from templates.font_utils import is_local_font_source
 from services.webhook_service import WebhookService
 from services.image_generation_service import ImageGenerationService
 from services.mem0_presentation_memory_service import (
@@ -160,10 +161,7 @@ def _platform_safe_fonts(fonts: Any) -> Any:
         for family, source in fonts.items()
         if isinstance(family, str)
         and isinstance(source, str)
-        and (
-            (source.startswith("/") and not source.startswith("//"))
-            or source.startswith("data:")
-        )
+        and is_local_font_source(source)
     }
 
 

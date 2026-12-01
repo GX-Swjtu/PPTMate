@@ -46,6 +46,7 @@ import {
   moveCollectionItem,
   normalizeGanttItem,
   normalizeInfographicIcon,
+  radialCycleCenterImage,
   normalizeInfographicColors,
   removeGanttColumn,
   removeInfographicColor,
@@ -2437,7 +2438,7 @@ function readRadialCycleData(value: unknown): RadialCycleInfographicData {
   const items = readArray(data.items).map(readTimelineItem);
   return {
     type: "radial_cycle",
-    center_image: readNullableString(data.center_image),
+    center_image: radialCycleCenterImage(readNullableString(data.center_image)),
     items:
       items.length > 0
         ? items
