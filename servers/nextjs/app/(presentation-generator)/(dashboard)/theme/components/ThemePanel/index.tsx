@@ -65,7 +65,7 @@ const FALLBACK_THEME: Theme = {
     },
   },
 }
-const ThemePanel: React.FC = () => {
+const ThemePanel = ({ canUploadFonts }: { canUploadFonts: boolean }) => {
   const searchParams = useSearchParams()
   const pathname = usePathname()
 
@@ -768,62 +768,60 @@ const ThemePanel: React.FC = () => {
         字体排版
       </Label>
 
-
-
-
-      {/* Upload Custom Font */}
-      <div className="px-2.5">
-        <p className='text-xs text-[#4C4C4C] font-medium text-end pb-1.5'>上传自定义字体</p>
-        <div
-          className={`p-3 rounded-xl border-2 border-dashed transition-all duration-200 cursor-pointer group
-            ${isFontUploading
-              ? 'bg-[#F8F7FF] border-[#7A5AF8]'
-              : 'bg-[#F9FAFB] border-[#E0E0E0] '
-            }`}
-          onClick={() => {
-            if (!isFontUploading) {
-              document.getElementById('font-upload')?.click()
-            }
-          }}
-          role="button"
-          tabIndex={0}
-        >
-          {isFontUploading ? (
-            <div className='flex items-center gap-3'>
-              <div className='w-10 h-10 rounded-lg bg-[#EBE9FE] flex items-center justify-center'>
-                <Loader2 className='w-5 h-5 text-[#7A5AF8] animate-spin' />
+      {canUploadFonts && (
+        <div className="px-2.5">
+          <p className='text-xs text-[#4C4C4C] font-medium text-end pb-1.5'>上传自定义字体</p>
+          <div
+            className={`p-3 rounded-xl border-2 border-dashed transition-all duration-200 cursor-pointer group
+              ${isFontUploading
+                ? 'bg-[#F8F7FF] border-[#7A5AF8]'
+                : 'bg-[#F9FAFB] border-[#E0E0E0] '
+              }`}
+            onClick={() => {
+              if (!isFontUploading) {
+                document.getElementById('font-upload')?.click()
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            {isFontUploading ? (
+              <div className='flex items-center gap-3'>
+                <div className='w-10 h-10 rounded-lg bg-[#EBE9FE] flex items-center justify-center'>
+                  <Loader2 className='w-5 h-5 text-[#7A5AF8] animate-spin' />
+                </div>
+                <div className='flex-1'>
+                  <p className='text-sm font-medium text-[#7A5AF8]'>正在上传字体……</p>
+                  <p className='text-xs text-[#888]'>请稍候</p>
+                </div>
               </div>
-              <div className='flex-1'>
-                <p className='text-sm font-medium text-[#7A5AF8]'>正在上传字体……</p>
-                <p className='text-xs text-[#888]'>请稍候</p>
+            ) : (
+              <div className='flex items-center gap-3'>
+                <div className='w-10 h-10 rounded-lg bg-[#EBE9FE] flex items-center justify-center group-hover:bg-[#DDD8FD] transition-colors'>
+                  <Plus className='w-5 h-5 text-[#7A5AF8]' />
+                </div>
+                <div className='flex-1'>
+                  <p className='text-sm font-medium text-[#151515]'>上传字体文件</p>
+                  <p className='text-xs text-[#888]'>.ttf, .otf, .woff, .woff2</p>
+                </div>
+                <ChevronRight className='w-4 h-4 text-[#999] group-hover:text-[#7A5AF8] transition-colors' />
               </div>
-            </div>
-          ) : (
-            <div className='flex items-center gap-3'>
-              <div className='w-10 h-10 rounded-lg bg-[#EBE9FE] flex items-center justify-center group-hover:bg-[#DDD8FD] transition-colors'>
-                <Plus className='w-5 h-5 text-[#7A5AF8]' />
-              </div>
-              <div className='flex-1'>
-                <p className='text-sm font-medium text-[#151515]'>上传字体文件</p>
-                <p className='text-xs text-[#888]'>.ttf, .otf, .woff, .woff2</p>
-              </div>
-              <ChevronRight className='w-4 h-4 text-[#999] group-hover:text-[#7A5AF8] transition-colors' />
-            </div>
-          )}
+            )}
+          </div>
+          <input
+            type="file"
+            accept=".ttf,.otf,.woff,.woff2,.eot"
+            className="w-full h-full hidden"
+            id="font-upload"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              if (file) {
+                await handleCustomFontChange(file)
+              }
+            }}
+          />
         </div>
-        <input
-          type="file"
-          accept=".ttf,.otf,.woff,.woff2,.eot"
-          className="w-full h-full hidden"
-          id="font-upload"
-          onChange={async (e) => {
-            const file = e.target.files?.[0]
-            if (file) {
-              await handleCustomFontChange(file)
-            }
-          }}
-        />
-      </div>
+      )}
 
       {/* User's Uploaded Fonts */}
       {userFonts.fonts.length > 0 && (

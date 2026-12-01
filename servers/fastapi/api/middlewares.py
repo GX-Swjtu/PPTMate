@@ -109,6 +109,13 @@ class SessionAuthMiddleware(BaseHTTPMiddleware):
                     status_code=401,
                     content={"detail": "Unauthorized"},
                 )
+            browser_session = principal.method in {"jwt", "oidc"}
+            # The multipart POST inspects the submitted PPTX without uploading a shared font.
+            browser_font_check = (
+                browser_session
+                and request.method == "POST"
+                and path.removesuffix("/") == "/api/v1/ppt/fonts/check"
+            )
             admin_only = (
                 path.startswith("/api/v1/admin/")
                 or path.startswith("/api/v1/auth/token/")
@@ -116,15 +123,14 @@ class SessionAuthMiddleware(BaseHTTPMiddleware):
                 or (
                     path.startswith("/api/v1/ppt/fonts/")
                     and request.method in {"POST", "DELETE"}
+                    and not browser_font_check
                 )
                 or (
                     path == "/api/v1/ppt/ollama/models/pull"
                     and request.method == "POST"
                 )
             )
-            if admin_only and (
-                principal.method not in {"jwt", "oidc"} or not principal.is_admin
-            ):
+            if admin_only and (not browser_session or not principal.is_admin):
                 return JSONResponse(
                     status_code=403,
                     content={"detail": "Admin browser session required"},

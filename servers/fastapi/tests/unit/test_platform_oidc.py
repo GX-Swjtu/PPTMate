@@ -2,8 +2,10 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import io
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -13,6 +15,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from pptx import Presentation
+from pptx.util import Inches
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -134,6 +138,30 @@ def _build_client(tmp_path):
     return TestClient(app, base_url="https://pptmate.ngl.local"), engine, session_maker
 
 
+def _mock_oidc_provider(monkeypatch, private_key, roles, nonce):
+    authenticator = oidc_authenticator()
+
+    async def exchange(*, code, verifier):
+        assert code == "authorization-code"
+        assert verifier
+        return {
+            "access_token": _access_token(private_key, roles=roles),
+            "id_token": _id_token(private_key, nonce=nonce),
+            "refresh_token": "refresh-token",
+        }
+
+    async def userinfo(_access_token):
+        return {
+            "sub": "platform-user-id",
+            "preferred_username": "employee",
+            "email": "employee@example.invalid",
+            "name": "Employee",
+        }
+
+    monkeypatch.setattr(authenticator.client, "exchange", exchange)
+    monkeypatch.setattr(authenticator.client, "userinfo", userinfo)
+
+
 @pytest.mark.parametrize(
     ("roles", "expected_role"),
     [
@@ -179,27 +207,7 @@ def test_oidc_pkce_callback_creates_host_only_session_and_maps_roles(
     )
     assert params["code_challenge"] == [expected_challenge]
 
-    authenticator = oidc_authenticator()
-
-    async def exchange(*, code, verifier):
-        assert code == "authorization-code"
-        assert verifier
-        return {
-            "access_token": _access_token(private_key, roles=roles),
-            "id_token": _id_token(private_key, nonce=transaction.nonce),
-            "refresh_token": "refresh-token",
-        }
-
-    async def userinfo(_access_token):
-        return {
-            "sub": "platform-user-id",
-            "preferred_username": "employee",
-            "email": "employee@example.invalid",
-            "name": "Employee",
-        }
-
-    monkeypatch.setattr(authenticator.client, "exchange", exchange)
-    monkeypatch.setattr(authenticator.client, "userinfo", userinfo)
+    _mock_oidc_provider(monkeypatch, private_key, roles, transaction.nonce)
     callback = client.get(
         f"/oidc/callback?state={state}&code=authorization-code",
         follow_redirects=False,
@@ -228,6 +236,83 @@ def test_oidc_pkce_callback_creates_host_only_session_and_maps_roles(
     assert user.oidc_subject == "platform-user-id"
     assert user.admin_slot is None
     assert user.is_superuser is (expected_role == "admin")
+    asyncio.run(engine.dispose())
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_browser_font_check_and_shared_font_permissions(monkeypatch, tmp_path, role):
+    from api import middlewares
+    from api.v1.ppt.endpoints.fonts import FONTS_ROUTER
+    from models.sql.font_upload import FontUpload
+    from utils import font_uploads
+
+    private_key = _configure_oidc(monkeypatch, tmp_path)
+    client, engine, session_maker = _build_client(tmp_path)
+    monkeypatch.setenv("DISABLE_REMOTE_FONTS", "true")
+    monkeypatch.setenv("APP_DATA_DIRECTORY", str(tmp_path))
+    monkeypatch.setattr(middlewares, "async_session_maker", session_maker)
+    monkeypatch.setattr(font_uploads, "async_session_maker", session_maker)
+    client.app.add_middleware(middlewares.SessionAuthMiddleware)
+    client.app.include_router(FONTS_ROUTER, prefix="/api/v1/ppt")
+
+    async def create_font_table():
+        async with engine.begin() as connection:
+            await connection.run_sync(FontUpload.__table__.create)
+
+    asyncio.run(create_font_table())
+    fonts = "/api/v1/ppt/fonts"
+    headers = {"Origin": "https://pptmate.ngl.local"}
+    assert client.post(f"{fonts}/check", headers=headers).status_code == 401
+
+    login = client.get("/api/v1/auth/oidc/login", follow_redirects=False)
+    params = parse_qs(urlsplit(login.headers["location"]).query)
+    roles = ("pptmate.user",) if role == "user" else ("pptmate.user", "pptmate.admin")
+    _mock_oidc_provider(monkeypatch, private_key, roles, params["nonce"][0])
+    callback = client.get(
+        "/oidc/callback",
+        params={"state": params["state"][0], "code": "authorization-code"},
+        follow_redirects=False,
+    )
+    assert callback.status_code == 302
+    assert client.get("/api/v1/auth/status").json()["role"] == role
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    textbox = slide.shapes.add_textbox(0, 0, Inches(4), Inches(1))
+    run = textbox.text_frame.paragraphs[0].add_run()
+    run.text = "字体检查"
+    run.font.name = "PPTMate Test Sans"
+    payload = io.BytesIO()
+    deck.save(payload)
+    files = {"pptx_file": ("演示文稿1.pptx", payload.getvalue())}
+
+    check = client.post(f"{fonts}/check", files=files, headers=headers)
+    assert check.status_code == 200, check.text
+    assert run.font.name in {
+        font["original_name"] for font in check.json()["unavailable_fonts"]
+    }
+    rejected = client.post(
+        f"{fonts}/check", files=files, headers={"Origin": "https://other.example"}
+    )
+    assert rejected.status_code == 403
+    assert rejected.json()["detail"]["code"] == "ORIGIN_INVALID"
+    sample_font = (
+        Path(__file__).resolve().parents[4] / "templates/momentum/static/Lato Regular.ttf"
+    )
+    upload = client.post(
+        f"{fonts}/upload",
+        files={"font_file": (sample_font.name, sample_font.read_bytes())},
+        headers=headers,
+    )
+    assert upload.status_code == (200 if role == "admin" else 403), upload.text
+    listing = client.get(f"{fonts}/uploaded")
+    assert listing.status_code == 200
+    shared_fonts = listing.json()["fonts"]
+    assert len(shared_fonts) == (1 if role == "admin" else 0)
+    identifier = shared_fonts[0]["id"] if shared_fonts else sample_font.name
+    deletion = client.delete(f"{fonts}/delete/{identifier}", headers=headers)
+    assert deletion.status_code == (200 if role == "admin" else 403), deletion.text
+    assert client.get(f"{fonts}/uploaded").json()["fonts"] == []
     asyncio.run(engine.dispose())
 
 
