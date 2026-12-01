@@ -52,9 +52,11 @@ RUN --mount=type=cache,id=pptmate-trixie-apt-cache,target=/var/cache/apt,sharing
     && apt-get install -y nodejs
 
 COPY package.json package-lock.json /app/
-RUN npm --prefix /app install --omit=dev
+RUN --mount=type=cache,target=/root/.npm \
+    npm --prefix /app install --omit=dev
 
-RUN mkdir -p /app/document-extraction-liteparse \
+RUN --mount=type=cache,target=/root/.npm \
+    mkdir -p /app/document-extraction-liteparse \
     && cd /app/document-extraction-liteparse \
     && npm init -y \
     && npm install @llamaindex/liteparse@1.5.2 --omit=dev
@@ -64,7 +66,9 @@ COPY scripts/sync-presentation-export.cjs /app/scripts/sync-presentation-export.
 COPY scripts/run-presentation-export.mjs /app/scripts/run-presentation-export.mjs
 COPY scripts/presenton-terminal-banner.mjs /app/scripts/presenton-terminal-banner.mjs
 COPY scripts/user-config-env.cjs /app/scripts/user-config-env.cjs
-RUN rm -rf /app/presentation-export \
+# The export installer passes its own --cache path to npm.
+RUN --mount=type=cache,id=/root/.npm,target=/app/.cache/presentation-export/npm \
+    rm -rf /app/presentation-export \
     && node /app/scripts/sync-presentation-export.cjs --force \
     && test -f /app/presentation-export/runner.mjs \
     && test -f /app/presentation-export/node_modules/@presenton/export-core/dist/index.js

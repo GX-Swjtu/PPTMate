@@ -49,7 +49,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 
 COPY servers/nextjs/package.json servers/nextjs/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci
+    npm ci --prefer-offline
 
 COPY servers/nextjs /app/servers/nextjs
 RUN npm run build \
@@ -63,8 +63,8 @@ WORKDIR /app
 
 ARG TARGETARCH
 
-RUN --mount=type=cache,id=pptmate-bookworm-apt-cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,id=pptmate-bookworm-apt-lists,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=ngl-bookworm-${TARGETARCH}-apt-cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=ngl-bookworm-${TARGETARCH}-apt-lists,target=/var/lib/apt/lists,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
     && sed -i 's|http://deb.debian.org|http://mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get update && apt-get install -y --no-install-recommends \
@@ -72,7 +72,8 @@ RUN --mount=type=cache,id=pptmate-bookworm-apt-cache,target=/var/cache/apt,shari
 
 COPY package.json /app/
 
-RUN mkdir -p /app/document-extraction-liteparse \
+RUN --mount=type=cache,target=/root/.npm \
+    mkdir -p /app/document-extraction-liteparse \
     && cd /app/document-extraction-liteparse \
     && npm init -y \
     && npm install @llamaindex/liteparse@1.5.2 --omit=dev
@@ -80,7 +81,9 @@ RUN mkdir -p /app/document-extraction-liteparse \
 COPY electron/resources/document-extraction/liteparse_runner.mjs /app/document-extraction-liteparse/liteparse_runner.mjs
 COPY scripts/sync-presentation-export.cjs /app/scripts/sync-presentation-export.cjs
 COPY scripts/run-presentation-export.mjs /app/scripts/run-presentation-export.mjs
-RUN rm -rf /app/presentation-export \
+# The export installer passes its own --cache path to npm.
+RUN --mount=type=cache,id=/root/.npm,target=/app/.cache/presentation-export/npm \
+    rm -rf /app/presentation-export \
     && node /app/scripts/sync-presentation-export.cjs --force
 
 
