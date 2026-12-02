@@ -48,8 +48,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_PLATFORM_MODE=${NEXT_PUBLIC_PLATFORM_MODE}
 
 COPY servers/nextjs/package.json servers/nextjs/package-lock.json ./
+# This stage builds Next.js. The Cypress binary is needed only for E2E tests.
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --prefer-offline
+    CYPRESS_INSTALL_BINARY=0 npm ci --prefer-offline
 
 COPY servers/nextjs /app/servers/nextjs
 RUN npm run build \
