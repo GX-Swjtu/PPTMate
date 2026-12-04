@@ -144,7 +144,12 @@ def memory_from_config(config: dict[str, Any], *, telemetry_base: str) -> Any:
 
     mem0_main.mem0_dir = telemetry_base
     memory_cls = getattr(import_module("mem0"), "Memory")
-    return memory_cls.from_config(config)
+    memory = memory_cls.from_config(config)
+    if memory.config.embedder.provider == "openai":
+        from services.mem0_embedding import ChunkingMemoryEmbedder
+
+        memory.embedding_model = ChunkingMemoryEmbedder(memory.embedding_model)
+    return memory
 
 
 def get_shared_mem0_client() -> Any | None:
